@@ -4,6 +4,14 @@ import { BookOpen, ChevronDown, ChevronUp, Zap, Target, Tag } from 'lucide-react
 import { useState } from 'react'
 import { useTheme } from '../context/ThemeContext'
 
+// Keyed by workflow step number, so the wait says what is happening.
+const STREAM_STATUS = {
+  1: 'Analysing your question...',
+  2: 'Searching your documents...',
+  3: 'Writing the answer...',
+  4: 'Gathering sources...',
+}
+
 const INTENT_COLOR = {
   question: '#3b82f6',
   summary_request: '#8b5cf6',
@@ -164,7 +172,12 @@ export default function MessageBubble({ message, isMobile }) {
           overflowWrap: 'anywhere',
         }}>
           {message.streaming && message.content === '' ? (
-            <span style={{ color: theme.textFaintest, animation: 'pulse 1s infinite' }}>Thinking...</span>
+            // The model can take double-digit seconds before its first token.
+            // The workflow steps have already arrived by then, so name the
+            // current one rather than showing an unchanging "Thinking...".
+            <span style={{ color: theme.textFaintest, animation: 'pulse 1s infinite' }}>
+              {STREAM_STATUS[message.steps?.[message.steps.length - 1]?.step] || 'Thinking...'}
+            </span>
           ) : (
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
