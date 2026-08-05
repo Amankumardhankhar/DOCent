@@ -15,6 +15,7 @@ from database import init_db, get_db
 from models import Document, QueryHistory
 from routers import documents, query, workflow
 from session import SessionMiddleware, get_session_id
+from quota import quota_message
 
 
 @asynccontextmanager
@@ -37,14 +38,7 @@ async def rate_limited(request: Request, exc: ResourceExhausted):
     Surfacing it as such lets the UI say something true instead of showing a
     generic failure for a condition the user can act on by waiting.
     """
-    return JSONResponse(
-        status_code=429,
-        content={
-            "detail": "Gemini rate limit or quota reached. Wait a minute and "
-                      "try again, or switch GENERATION_MODEL to a model with "
-                      "more free-tier headroom."
-        },
-    )
+    return JSONResponse(status_code=429, content={"detail": quota_message(exc)})
 
 
 app.add_middleware(SessionMiddleware)

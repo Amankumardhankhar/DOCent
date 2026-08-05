@@ -11,6 +11,7 @@ from models import QueryHistory
 from services.workflow import run_workflow, run_workflow_stream
 from google.api_core.exceptions import ResourceExhausted
 from session import get_session_id
+from quota import quota_message
 
 router = APIRouter(tags=["workflow"])
 
@@ -57,8 +58,7 @@ async def workflow_query(
                 # the stream just stops and the UI waits on "Thinking..."
                 # forever.
                 if isinstance(exc, ResourceExhausted):
-                    detail = ("Gemini rate limit or quota reached. Wait a minute "
-                              "and try again.")
+                    detail = quota_message(exc)
                 else:
                     detail = f"{type(exc).__name__}: {exc}"[:300]
                 yield f"event: error\ndata: {json.dumps({'detail': detail})}\n\n"
