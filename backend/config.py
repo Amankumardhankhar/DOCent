@@ -6,6 +6,8 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./documents.db"
     chroma_path: str = "./chroma_db"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
+    # Set true when served over HTTPS (HF Spaces); false for plain-http local dev.
+    session_cookie_secure: bool = False
     chunk_size: int = 500
     chunk_overlap: int = 50
     top_k_chunks: int = 5

@@ -54,7 +54,9 @@ def build_rag_prompt(query: str, chunks: list[dict], intent: str) -> str:
     )
 
 
-async def run_workflow(query: str, db: AsyncSession, document_id: str | None = None) -> dict:
+async def run_workflow(
+    query: str, db: AsyncSession, session_id: str, document_id: str | None = None
+) -> dict:
     steps = []
 
     # Step 1: Analyze query
@@ -65,7 +67,7 @@ async def run_workflow(query: str, db: AsyncSession, document_id: str | None = N
 
     # Step 2: Retrieve context
     steps.append({"step": 2, "name": "Retrieve Context", "status": "running"})
-    chunks = await retrieve_relevant_chunks(query, db, document_id=document_id)
+    chunks = await retrieve_relevant_chunks(query, db, session_id, document_id=document_id)
     confidence = compute_confidence(chunks)
     steps[-1]["status"] = "done"
     steps[-1]["output"] = {"chunks_retrieved": len(chunks), "confidence": confidence}
@@ -101,7 +103,9 @@ async def run_workflow(query: str, db: AsyncSession, document_id: str | None = N
     }
 
 
-async def run_workflow_stream(query: str, db: AsyncSession, document_id: str | None = None):
+async def run_workflow_stream(
+    query: str, db: AsyncSession, session_id: str, document_id: str | None = None
+):
     """Yields SSE-compatible dicts for streaming."""
     import json
 
@@ -110,7 +114,7 @@ async def run_workflow_stream(query: str, db: AsyncSession, document_id: str | N
     yield {"event": "step", "data": json.dumps({"step": 1, "name": "Analyze Query", "output": analysis})}
 
     # Step 2
-    chunks = await retrieve_relevant_chunks(query, db, document_id=document_id)
+    chunks = await retrieve_relevant_chunks(query, db, session_id, document_id=document_id)
     confidence = compute_confidence(chunks)
     yield {"event": "step", "data": json.dumps({"step": 2, "name": "Retrieve Context", "output": {"chunks_retrieved": len(chunks), "confidence": confidence}})}
 

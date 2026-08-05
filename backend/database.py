@@ -24,9 +24,27 @@ async def get_db():
 
 
 async def init_db():
-    from sqlalchemy import text
+    from sqlalchemy import text, inspect
     from models import Document, QueryHistory  # noqa: F401
     async with engine.begin() as conn:
         # Drop legacy chunks table if it exists from the old SQLite-based design
         await conn.execute(text("DROP TABLE IF EXISTS chunks"))
         await conn.run_sync(Base.metadata.create_all)
+
+        # create_all won't alter tables that already exist, so databases
+        # predating session scoping need the column added by hand.
+        def _existing_columns(sync_conn, table):
+            return {c["name"] for c in inspect(sync_conn).get_columns(table)}
+
+        for table in ("documents", "query_history"):
+            columns = await conn.run_sync(_existing_columns, table)
+            if "session_id" not in columns:
+                await conn.execute(
+                    text(f"ALTER TABLE {table} ADD COLUMN session_id VARCHAR")
+                )
+                await conn.execute(
+                    text(
+                        f"CREATE INDEX IF NOT EXISTS ix_{table}_session_id "
+                        f"ON {table} (session_id)"
+                    )
+                )

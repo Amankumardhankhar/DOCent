@@ -5,6 +5,7 @@ from database import get_db
 from services.retrieval import retrieve_relevant_chunks, compute_confidence
 from services.gemini import generate_text
 from services.workflow import build_rag_prompt, step_analyze_query
+from session import get_session_id
 
 router = APIRouter(prefix="/documents", tags=["query"])
 
@@ -24,13 +25,17 @@ class QueryResponse(BaseModel):
 
 
 @router.post("/query", response_model=QueryResponse)
-async def query_documents(req: QueryRequest, db: AsyncSession = Depends(get_db)):
+async def query_documents(
+    req: QueryRequest,
+    db: AsyncSession = Depends(get_db),
+    session_id: str = Depends(get_session_id),
+):
     if not req.query.strip():
         raise HTTPException(status_code=400, detail="Query cannot be empty.")
 
     analysis = await step_analyze_query(req.query)
     chunks = await retrieve_relevant_chunks(
-        req.query, db, document_id=req.document_id, top_k=req.top_k
+        req.query, db, session_id, document_id=req.document_id, top_k=req.top_k
     )
 
     if not chunks:

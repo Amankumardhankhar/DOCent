@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from config import settings
 from database import init_db
 from routers import documents, query, workflow
+from session import SessionMiddleware
 
 
 @asynccontextmanager
@@ -20,6 +21,8 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+app.add_middleware(SessionMiddleware)
 
 allowed_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
 app.add_middleware(

@@ -55,8 +55,14 @@ def chunk_text(text: str, document_id: str) -> list[dict]:
     return chunks
 
 
-async def embed_and_store_chunks(chunks: list[dict], document_title: str) -> None:
-    """Embed each chunk with Gemini and store vectors + text in ChromaDB."""
+async def embed_and_store_chunks(
+    chunks: list[dict], document_title: str, session_id: str
+) -> None:
+    """Embed each chunk with Gemini and store vectors + text in ChromaDB.
+
+    session_id is written into every chunk's metadata so nearest-neighbour
+    search can be constrained to the uploader's own documents.
+    """
     from database import chunks_collection
 
     ids, embeddings, documents, metadatas = [], [], [], []
@@ -70,6 +76,7 @@ async def embed_and_store_chunks(chunks: list[dict], document_title: str) -> Non
             "document_id": chunk["document_id"],
             "chunk_index": chunk["chunk_index"],
             "document_title": document_title,
+            "session_id": session_id,
         })
         # Stay within Gemini free-tier RPM — pause every 10 chunks
         if (i + 1) % 10 == 0:

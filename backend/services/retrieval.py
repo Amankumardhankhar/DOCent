@@ -4,9 +4,18 @@ from services.gemini import get_query_embedding
 from config import settings
 
 
+def session_where(session_id: str, document_id: str | None = None) -> dict:
+    """ChromaDB filter restricting results to one session's chunks."""
+    clauses = [{"session_id": session_id}]
+    if document_id:
+        clauses.append({"document_id": document_id})
+    return clauses[0] if len(clauses) == 1 else {"$and": clauses}
+
+
 async def retrieve_relevant_chunks(
     query: str,
     db: AsyncSession,
+    session_id: str,
     document_id: str | None = None,
     top_k: int | None = None,
 ) -> list[dict]:
@@ -14,32 +23,29 @@ async def retrieve_relevant_chunks(
 
     k = top_k or settings.top_k_chunks
     query_emb = await get_query_embedding(query)
+    where = session_where(session_id, document_id)
 
-    # Count available chunks (filtered or total) so n_results never exceeds them
-    if document_id:
-        count_result = await asyncio.to_thread(
-            chunks_collection.get,
-            where={"document_id": document_id},
-            include=["metadatas"],
-        )
-        total = len(count_result["ids"])
-    else:
-        total = await asyncio.to_thread(chunks_collection.count)
+    # Count matching chunks so n_results never exceeds them. This is always
+    # session-filtered, so a busy shared instance can't inflate the count.
+    count_result = await asyncio.to_thread(
+        chunks_collection.get,
+        where=where,
+        include=["metadatas"],
+    )
+    total = len(count_result["ids"])
 
     if total == 0:
         return []
 
     n_results = min(k, total)
 
-    query_kwargs = dict(
+    results = await asyncio.to_thread(
+        chunks_collection.query,
         query_embeddings=[query_emb],
         n_results=n_results,
+        where=where,
         include=["documents", "metadatas", "distances"],
     )
-    if document_id:
-        query_kwargs["where"] = {"document_id": document_id}
-
-    results = await asyncio.to_thread(chunks_collection.query, **query_kwargs)
 
     ids = results["ids"][0]
     docs = results["documents"][0]

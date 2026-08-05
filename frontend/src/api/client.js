@@ -1,7 +1,8 @@
 const BASE = '/api'
 
 async function request(method, path, body, isForm = false) {
-  const opts = { method, headers: {} }
+  // The anonymous session cookie scopes every response to this browser.
+  const opts = { method, headers: {}, credentials: 'include' }
   if (body) {
     if (isForm) {
       opts.body = body
@@ -41,6 +42,7 @@ export async function workflowQueryStream(query, documentId, onToken, onStep, on
   const res = await fetch(BASE + '/workflow/query', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify({ query, document_id: documentId || null, stream: true }),
   })
 

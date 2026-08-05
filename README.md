@@ -179,7 +179,21 @@ Chunks are embedded once at upload time and stored in a persistent ChromaDB coll
 - **Word-based chunking** — 500-word chunks with 50-word overlap. Simple, effective, and avoids tokenizer dependencies.
 - **ChromaDB over in-memory scan** — Persistent HNSW index means vectors survive server restarts and query latency stays flat as the corpus grows.
 - **SSE streaming** — The workflow endpoint streams tokens as they arrive from Gemini, giving a real-time typing effect in the UI.
-- **No authentication** — Single-user local tool, consistent with the problem scope.
+- **Anonymous sessions instead of accounts** — Each browser gets an opaque random id in an HttpOnly cookie, and documents, chunks and history are all scoped to it. IP-based scoping was rejected: visitors behind shared NAT would see each other's uploads, IPs change as people switch networks, and behind a proxy the only signal is the spoofable `X-Forwarded-For` header.
+
+### Session scoping
+
+Every `Document`, `QueryHistory` row and ChromaDB chunk carries a `session_id`. Listing, retrieval, summaries and deletes all filter on it, so nearest-neighbour search can never surface another visitor's content — cross-session reads return `404`, not `403`, so document ids aren't enumerable.
+
+This is separation, not authentication. Whoever holds the cookie holds the session: clearing cookies or switching browsers starts a fresh, empty one, and there is no way to recover the previous one. Add real accounts if you need durable or revocable ownership.
+
+Rows created before scoping existed have a `NULL` session_id and are visible to nobody.
+
+`backend/test_session_isolation.py` verifies the boundary end-to-end with Gemini stubbed out, so it runs offline and costs nothing:
+
+```bash
+cd backend && python test_session_isolation.py
+```
 
 ## Bonus Features
 

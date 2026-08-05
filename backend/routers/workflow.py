@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from database import get_db
 from models import QueryHistory
 from services.workflow import run_workflow, run_workflow_stream
+from session import get_session_id
 
 router = APIRouter(tags=["workflow"])
 
@@ -20,7 +21,11 @@ class WorkflowRequest(BaseModel):
 
 
 @router.post("/workflow/query")
-async def workflow_query(req: WorkflowRequest, db: AsyncSession = Depends(get_db)):
+async def workflow_query(
+    req: WorkflowRequest,
+    db: AsyncSession = Depends(get_db),
+    session_id: str = Depends(get_session_id),
+):
     if not req.query.strip():
         raise HTTPException(status_code=400, detail="Query cannot be empty.")
 
@@ -32,7 +37,7 @@ async def workflow_query(req: WorkflowRequest, db: AsyncSession = Depends(get_db
             confidence = 0.0
             keywords = []
 
-            async for event in run_workflow_stream(req.query, db, req.document_id):
+            async for event in run_workflow_stream(req.query, db, session_id, req.document_id):
                 if event["event"] == "token":
                     full_response += event["data"]
                 elif event["event"] == "done":
@@ -48,6 +53,7 @@ async def workflow_query(req: WorkflowRequest, db: AsyncSession = Depends(get_db
             # Persist to history
             history = QueryHistory(
                 id=str(uuid.uuid4()),
+                session_id=session_id,
                 query=req.query,
                 response=full_response,
                 intent=intent,
@@ -59,10 +65,11 @@ async def workflow_query(req: WorkflowRequest, db: AsyncSession = Depends(get_db
 
         return StreamingResponse(event_generator(), media_type="text/event-stream")
 
-    result = await run_workflow(req.query, db, req.document_id)
+    result = await run_workflow(req.query, db, session_id, req.document_id)
 
     history = QueryHistory(
         id=str(uuid.uuid4()),
+        session_id=session_id,
         query=req.query,
         response=result["response"],
         intent=result["intent"],
@@ -77,9 +84,16 @@ async def workflow_query(req: WorkflowRequest, db: AsyncSession = Depends(get_db
 
 
 @router.get("/history")
-async def get_history(limit: int = 50, db: AsyncSession = Depends(get_db)):
+async def get_history(
+    limit: int = 50,
+    db: AsyncSession = Depends(get_db),
+    session_id: str = Depends(get_session_id),
+):
     result = await db.execute(
-        select(QueryHistory).order_by(QueryHistory.created_at.desc()).limit(limit)
+        select(QueryHistory)
+        .where(QueryHistory.session_id == session_id)
+        .order_by(QueryHistory.created_at.desc())
+        .limit(limit)
     )
     items = result.scalars().all()
     return [
@@ -98,8 +112,15 @@ async def get_history(limit: int = 50, db: AsyncSession = Depends(get_db)):
 
 
 @router.delete("/history/{history_id}", status_code=204)
-async def delete_history(history_id: str, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(QueryHistory).where(QueryHistory.id == history_id))
+async def delete_history(
+    history_id: str,
+    db: AsyncSession = Depends(get_db),
+    session_id: str = Depends(get_session_id),
+):
+    result = await db.execute(select(QueryHistory).where(
+            QueryHistory.id == history_id,
+            QueryHistory.session_id == session_id,
+        ))
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="History item not found.")

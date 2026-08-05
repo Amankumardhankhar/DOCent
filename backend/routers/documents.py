@@ -7,6 +7,8 @@ from sqlalchemy import select
 from pydantic import BaseModel
 from database import get_db, chunks_collection
 from models import Document
+from session import get_session_id
+from services.retrieval import session_where
 from services.processing import (
     extract_text_from_file,
     chunk_text,
@@ -42,6 +44,7 @@ async def upload_document(
     title: str = Form(...),
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
+    session_id: str = Depends(get_session_id),
 ):
     raw = await file.read()
     text = extract_text_from_file(raw, file.filename or "upload.txt")
@@ -54,6 +57,7 @@ async def upload_document(
 
     doc = Document(
         id=doc_id,
+        session_id=session_id,
         title=title,
         content=text,
         file_type=file_type,
@@ -68,20 +72,35 @@ async def upload_document(
 
     # Embed chunks and store in ChromaDB (may take time due to rate limiting)
     chunks = chunk_text(text, doc_id)
-    await embed_and_store_chunks(chunks, title)
+    await embed_and_store_chunks(chunks, title, session_id)
 
     return doc
 
 
 @router.get("", response_model=list[DocumentResponse])
-async def list_documents(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Document).order_by(Document.created_at.desc()))
+async def list_documents(
+    db: AsyncSession = Depends(get_db),
+    session_id: str = Depends(get_session_id),
+):
+    result = await db.execute(
+        select(Document)
+        .where(Document.session_id == session_id)
+        .order_by(Document.created_at.desc())
+    )
     return result.scalars().all()
 
 
 @router.get("/{doc_id}", response_model=DocumentDetailResponse)
-async def get_document(doc_id: str, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Document).where(Document.id == doc_id))
+async def get_document(
+    doc_id: str,
+    db: AsyncSession = Depends(get_db),
+    session_id: str = Depends(get_session_id),
+):
+    result = await db.execute(
+        select(Document).where(
+            Document.id == doc_id, Document.session_id == session_id
+        )
+    )
     doc = result.scalar_one_or_none()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found.")
@@ -89,7 +108,7 @@ async def get_document(doc_id: str, db: AsyncSession = Depends(get_db)):
     # Get chunk count from ChromaDB
     chroma_result = await asyncio.to_thread(
         chunks_collection.get,
-        where={"document_id": doc_id},
+        where=session_where(session_id, doc_id),
         include=["metadatas"],
     )
     chunk_count = len(chroma_result["ids"])
@@ -101,8 +120,16 @@ async def get_document(doc_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.delete("/{doc_id}", status_code=204)
-async def delete_document(doc_id: str, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Document).where(Document.id == doc_id))
+async def delete_document(
+    doc_id: str,
+    db: AsyncSession = Depends(get_db),
+    session_id: str = Depends(get_session_id),
+):
+    result = await db.execute(
+        select(Document).where(
+            Document.id == doc_id, Document.session_id == session_id
+        )
+    )
     doc = result.scalar_one_or_none()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found.")
@@ -110,7 +137,7 @@ async def delete_document(doc_id: str, db: AsyncSession = Depends(get_db)):
     # Delete vectors from ChromaDB
     await asyncio.to_thread(
         chunks_collection.delete,
-        where={"document_id": doc_id},
+        where=session_where(session_id, doc_id),
     )
 
     await db.delete(doc)
@@ -118,8 +145,16 @@ async def delete_document(doc_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/{doc_id}/summary")
-async def get_document_summary(doc_id: str, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Document).where(Document.id == doc_id))
+async def get_document_summary(
+    doc_id: str,
+    db: AsyncSession = Depends(get_db),
+    session_id: str = Depends(get_session_id),
+):
+    result = await db.execute(
+        select(Document).where(
+            Document.id == doc_id, Document.session_id == session_id
+        )
+    )
     doc = result.scalar_one_or_none()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found.")

@@ -7,6 +7,10 @@ class Document(Base):
     __tablename__ = "documents"
 
     id = Column(String, primary_key=True)
+    # Anonymous browser session that owns this row. Nullable so databases
+    # created before scoping existed can still be opened; those pre-existing
+    # rows match no session and are therefore visible to nobody.
+    session_id = Column(String, index=True, nullable=True)
     title = Column(String, nullable=False)
     content = Column(Text, nullable=False)
     file_type = Column(String, default="text")
@@ -22,6 +26,7 @@ class QueryHistory(Base):
     __tablename__ = "query_history"
 
     id = Column(String, primary_key=True)
+    session_id = Column(String, index=True, nullable=True)
     query = Column(Text, nullable=False)
     response = Column(Text, nullable=False)
     intent = Column(String, nullable=True)
