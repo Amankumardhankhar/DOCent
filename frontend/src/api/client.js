@@ -76,6 +76,13 @@ export async function workflowQueryStream(query, documentId, onToken, onStep, on
           try { onStep(JSON.parse(data)) } catch {}
         } else if (eventType === 'done') {
           try { onDone(JSON.parse(data)) } catch {}
+        } else if (eventType === 'error') {
+          // The response was already committed as 200, so failures arrive as
+          // an event rather than a status code.
+          let detail = 'The request failed.'
+          try { detail = JSON.parse(data).detail || detail } catch {}
+          onError(new Error(detail))
+          return
         }
         eventType = null
       }

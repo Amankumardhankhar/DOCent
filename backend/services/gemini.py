@@ -8,8 +8,9 @@ genai.configure(api_key=settings.gemini_api_key)
 _gen_model = genai.GenerativeModel(settings.generation_model)
 
 
-async def _with_retry(fn, *args, max_retries=4, **kwargs):
-    delay = 15
+async def _with_retry(fn, *args, max_retries=None, **kwargs):
+    max_retries = max_retries or settings.gemini_max_retries
+    delay = settings.gemini_retry_base_delay
     for attempt in range(max_retries):
         try:
             if asyncio.iscoroutinefunction(fn):

@@ -45,6 +45,7 @@ export default function ChatArea({
 
   const selectedDocName = documents.find(d => d.id === selectedDoc)?.title
   const isEmpty = messages.length === 0
+  const isEmptyLibrary = documents.length === 0
   const canSend = input.trim() && !streaming && documents.length > 0
 
   const maxTextareaHeight = isMobile ? 120 : 180
@@ -135,22 +136,31 @@ export default function ChatArea({
                   : "Ask any question about your documents. I'll find relevant context and answer accurately."}
               </p>
 
-              {documents.length === 0 && (
-                <button
-                  onClick={onUpload}
-                  disabled={uploading}
-                  style={{
-                    marginTop: 24, padding: isMobile ? '13px 22px' : '14px 26px',
-                    background: theme.primary, border: 'none', borderRadius: 10,
-                    color: '#fff', cursor: uploading ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex', alignItems: 'center', gap: 10,
-                    fontSize: 16, fontWeight: 600, opacity: uploading ? 0.7 : 1,
-                  }}
-                >
-                  <Upload size={18} />
-                  {uploading ? 'Uploading...' : 'Upload Document'}
-                </button>
-              )}
+              {/* Always offer a labelled way to upload. With documents
+                  present the paperclip alone is too easy to miss, which
+                  leaves "New Chat" looking like a dead end. */}
+              <button
+                onClick={onUpload}
+                disabled={uploading}
+                style={{
+                  marginTop: 24, padding: isMobile ? '13px 22px' : '14px 26px',
+                  borderRadius: 10,
+                  cursor: uploading ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex', alignItems: 'center', gap: 10,
+                  fontSize: isEmptyLibrary ? 16 : 15, fontWeight: 600,
+                  opacity: uploading ? 0.7 : 1,
+                  // Primary when there is nothing to ask about yet; quieter
+                  // once documents exist and asking is the main action.
+                  background: isEmptyLibrary ? theme.primary : 'transparent',
+                  border: isEmptyLibrary ? 'none' : `1px solid ${theme.border2}`,
+                  color: isEmptyLibrary ? '#fff' : theme.textMuted,
+                }}
+              >
+                <Upload size={18} />
+                {uploading
+                  ? 'Uploading...'
+                  : isEmptyLibrary ? 'Upload Document' : 'Upload another document'}
+              </button>
             </div>
 
             {documents.length > 0 && (

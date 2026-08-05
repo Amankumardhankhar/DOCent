@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from database import get_db
 from models import QueryHistory
 from services.workflow import run_workflow, run_workflow_stream
+from google.api_core.exceptions import ResourceExhausted
 from session import get_session_id
 
 router = APIRouter(tags=["workflow"])
@@ -37,18 +38,31 @@ async def workflow_query(
             confidence = 0.0
             keywords = []
 
-            async for event in run_workflow_stream(req.query, db, session_id, req.document_id):
-                if event["event"] == "token":
-                    full_response += event["data"]
-                elif event["event"] == "done":
-                    done_data = json.loads(event["data"])
-                    full_response = done_data.get("response", full_response)
-                    sources = done_data.get("sources", [])
-                    intent = done_data.get("intent", "question")
-                    confidence = done_data.get("confidence", 0.0)
-                    keywords = done_data.get("keywords", [])
+            try:
+                async for event in run_workflow_stream(req.query, db, session_id, req.document_id):
+                    if event["event"] == "token":
+                        full_response += event["data"]
+                    elif event["event"] == "done":
+                        done_data = json.loads(event["data"])
+                        full_response = done_data.get("response", full_response)
+                        sources = done_data.get("sources", [])
+                        intent = done_data.get("intent", "question")
+                        confidence = done_data.get("confidence", 0.0)
+                        keywords = done_data.get("keywords", [])
 
-                yield f"event: {event['event']}\ndata: {event['data']}\n\n"
+                    yield f"event: {event['event']}\ndata: {event['data']}\n\n"
+            except Exception as exc:
+                # The response is already committed as 200, so the status code
+                # can no longer carry the failure. Without an explicit event
+                # the stream just stops and the UI waits on "Thinking..."
+                # forever.
+                if isinstance(exc, ResourceExhausted):
+                    detail = ("Gemini rate limit or quota reached. Wait a minute "
+                              "and try again.")
+                else:
+                    detail = f"{type(exc).__name__}: {exc}"[:300]
+                yield f"event: error\ndata: {json.dumps({'detail': detail})}\n\n"
+                return
 
             # Persist to history
             history = QueryHistory(

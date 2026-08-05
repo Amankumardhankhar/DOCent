@@ -3,7 +3,8 @@ import json
 import os
 from fastapi import FastAPI, Depends, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+from google.api_core.exceptions import ResourceExhausted
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +29,23 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+@app.exception_handler(ResourceExhausted)
+async def rate_limited(request: Request, exc: ResourceExhausted):
+    """Gemini quota exhaustion is a 429, not a server fault.
+
+    Surfacing it as such lets the UI say something true instead of showing a
+    generic failure for a condition the user can act on by waiting.
+    """
+    return JSONResponse(
+        status_code=429,
+        content={
+            "detail": "Gemini rate limit or quota reached. Wait a minute and "
+                      "try again, or switch GENERATION_MODEL to a model with "
+                      "more free-tier headroom."
+        },
+    )
+
 
 app.add_middleware(SessionMiddleware)
 

@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     embedding_model: str = "models/gemini-embedding-001"
     # Chunks embedded per API request. Gemini caps a batch at 100.
     embedding_batch_size: int = 64
+    # Retry budget for rate-limited Gemini calls. Someone is waiting on the
+    # other end, so this is deliberately short: better a clear error in
+    # seconds than a spinner that pays out a minute later.
+    gemini_max_retries: int = 3
+    gemini_retry_base_delay: float = 2.0
     generation_model: str = "gemini-3-flash-preview"
 
     class Config:
