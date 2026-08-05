@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     chunk_overlap: int = 50
     top_k_chunks: int = 5
     embedding_model: str = "models/gemini-embedding-001"
+    # Chunks embedded per API request. Gemini caps a batch at 100.
+    embedding_batch_size: int = 64
     generation_model: str = "gemini-3-flash-preview"
 
     class Config:

@@ -3,7 +3,7 @@ import io
 import re
 import uuid
 from config import settings
-from services.gemini import generate_text, get_embedding
+from services.gemini import generate_text, get_embeddings
 
 try:
     import PyPDF2
@@ -65,29 +65,26 @@ async def embed_and_store_chunks(
     """
     from database import chunks_collection
 
-    ids, embeddings, documents, metadatas = [], [], [], []
+    if not chunks:
+        return
 
-    for i, chunk in enumerate(chunks):
-        embedding = await get_embedding(chunk["content"])
-        ids.append(chunk["id"])
-        embeddings.append(embedding)
-        documents.append(chunk["content"])
-        metadatas.append({
-            "document_id": chunk["document_id"],
-            "chunk_index": chunk["chunk_index"],
-            "document_title": document_title,
-            "session_id": session_id,
-        })
-        # Stay within Gemini free-tier RPM — pause every 10 chunks
-        if (i + 1) % 10 == 0:
-            await asyncio.sleep(5)
+    documents = [c["content"] for c in chunks]
+    embeddings = await get_embeddings(documents)
 
     await asyncio.to_thread(
         chunks_collection.add,
-        ids=ids,
+        ids=[c["id"] for c in chunks],
         embeddings=embeddings,
         documents=documents,
-        metadatas=metadatas,
+        metadatas=[
+            {
+                "document_id": c["document_id"],
+                "chunk_index": c["chunk_index"],
+                "document_title": document_title,
+                "session_id": session_id,
+            }
+            for c in chunks
+        ],
     )
 
 

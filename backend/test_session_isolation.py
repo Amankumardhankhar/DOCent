@@ -35,6 +35,10 @@ async def fake_get_embedding(text: str):
     return _fake_embedding(text)
 
 
+async def fake_get_embeddings(texts: list[str]):
+    return [_fake_embedding(t) for t in texts]
+
+
 async def fake_generate_text(prompt: str):
     return "stubbed answer"
 
@@ -45,6 +49,7 @@ async def fake_generate_stream(prompt: str):
 
 
 gemini.get_embedding = fake_get_embedding
+gemini.get_embeddings = fake_get_embeddings
 gemini.get_query_embedding = fake_get_embedding
 gemini.generate_text = fake_generate_text
 gemini.generate_stream = fake_generate_stream
@@ -54,7 +59,7 @@ import services.processing as processing  # noqa: E402
 import services.retrieval as retrieval  # noqa: E402
 import services.workflow as workflow_svc  # noqa: E402
 
-processing.get_embedding = fake_get_embedding
+processing.get_embeddings = fake_get_embeddings
 processing.generate_text = fake_generate_text
 retrieval.get_query_embedding = fake_get_embedding
 workflow_svc.generate_text = fake_generate_text

@@ -12,7 +12,12 @@ async def _with_retry(fn, *args, max_retries=4, **kwargs):
     delay = 15
     for attempt in range(max_retries):
         try:
-            return await fn(*args, **kwargs) if asyncio.iscoroutinefunction(fn) else fn(*args, **kwargs)
+            if asyncio.iscoroutinefunction(fn):
+                return await fn(*args, **kwargs)
+            # genai's embed_content is blocking. Calling it directly would
+            # stall the event loop, freezing every other request for the
+            # duration of one upload.
+            return await asyncio.to_thread(fn, *args, **kwargs)
         except ResourceExhausted:
             if attempt == max_retries - 1:
                 raise
@@ -28,6 +33,40 @@ async def get_embedding(text: str) -> list[float]:
             task_type="retrieval_document",
         )["embedding"]
     return await _with_retry(_embed)
+
+
+async def get_embeddings(texts: list[str]) -> list[list[float]]:
+    """Embed many texts per request instead of one at a time.
+
+    Indexing a document used to cost one round trip per chunk; batching turns
+    a 50-page PDF from ~56 requests into one. Rate limiting is left to the
+    ResourceExhausted backoff in _with_retry, which reacts to actual 429s
+    rather than pausing unconditionally.
+    """
+    if not texts:
+        return []
+
+    out: list[list[float]] = []
+    size = max(1, settings.embedding_batch_size)
+
+    for start in range(0, len(texts), size):
+        batch = texts[start:start + size]
+
+        def _embed(b=batch):
+            return genai.embed_content(
+                model=settings.embedding_model,
+                content=b,
+                task_type="retrieval_document",
+            )["embedding"]
+
+        result = await _with_retry(_embed)
+        # A single-item batch can come back as one flat vector rather than a
+        # list of vectors; normalise so callers always get a list of lists.
+        if result and isinstance(result[0], (int, float)):
+            result = [result]
+        out.extend(result)
+
+    return out
 
 
 async def get_query_embedding(text: str) -> list[float]:
