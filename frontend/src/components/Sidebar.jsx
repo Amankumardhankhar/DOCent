@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FileText, Trash2, Upload, ChevronDown, ChevronRight, MessageSquare, Clock, Plus, BookOpen, Info, Palette, X } from 'lucide-react'
+import { FileText, Trash2, ChevronDown, ChevronRight, MessageSquare, Clock, Plus, BookOpen, Info, Palette, X } from 'lucide-react'
 import { useTheme } from '../context/ThemeContext'
 import { useIsMobile } from '../hooks/useMediaQuery'
 
@@ -62,7 +62,7 @@ function ThemeBar() {
 
 export default function Sidebar({
   documents, history, selectedDocId, onSelectDoc, onClearChat,
-  onUpload, onDeleteDoc, onLoadHistory, onViewDoc, uploading,
+  onDeleteDoc, onLoadHistory, onViewDoc,
   isMobile, open, onClose,
 }) {
   const { theme } = useTheme()
@@ -249,23 +249,6 @@ export default function Sidebar({
 
       {/* Theme Bar */}
       <ThemeBar />
-
-      {/* Upload button */}
-      <div style={{ padding: '12px 14px 20px' }}>
-        <button
-          onClick={onUpload}
-          disabled={uploading}
-          style={{
-            width: '100%', padding: '14px', background: theme.primary, border: 'none',
-            borderRadius: 10, color: '#fff', cursor: uploading ? 'not-allowed' : 'pointer',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            gap: 10, fontSize: 16, fontWeight: 600, opacity: uploading ? 0.7 : 1,
-          }}
-        >
-          <Upload size={18} />
-          {uploading ? 'Uploading...' : 'Upload Document'}
-        </button>
-      </div>
     </div>
   )
 }

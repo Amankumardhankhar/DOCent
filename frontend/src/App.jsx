@@ -77,7 +77,6 @@ function AppInner() {
         onDeleteDoc={handleDeleteDoc}
         onLoadHistory={handleLoadHistory}
         onViewDoc={handleViewDoc}
-        uploading={uploading}
         isMobile={isMobile}
         open={sidebarOpen}
         onClose={closeSidebar}
@@ -91,6 +90,8 @@ function AppInner() {
         documents={documents}
         isMobile={isMobile}
         onOpenSidebar={() => setSidebarOpen(true)}
+        onUpload={handleUploadClick}
+        uploading={uploading}
       />
 
       {showUpload && (

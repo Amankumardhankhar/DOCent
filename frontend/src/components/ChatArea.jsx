@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState } from 'react'
-import { Send, FileSearch, Sparkles, Globe, Menu } from 'lucide-react'
+import { Send, FileSearch, Sparkles, Globe, Menu, Paperclip, Upload } from 'lucide-react'
 import MessageBubble from './MessageBubble'
 import { useTheme } from '../context/ThemeContext'
 
@@ -10,7 +10,10 @@ const SUGGESTIONS = [
   'What conclusions does this document draw?',
 ]
 
-export default function ChatArea({ messages, streaming, onSend, selectedDoc, documents, isMobile, onOpenSidebar }) {
+export default function ChatArea({
+  messages, streaming, onSend, selectedDoc, documents,
+  isMobile, onOpenSidebar, onUpload, uploading,
+}) {
   const { theme } = useTheme()
   const [input, setInput] = useState('')
   const bottomRef = useRef()
@@ -128,11 +131,26 @@ export default function ChatArea({ messages, streaming, onSend, selectedDoc, doc
                 lineHeight: 1.7, margin: '0 auto',
               }}>
                 {documents.length === 0
-                  ? isMobile
-                    ? 'Tap the menu icon to upload a document and get started.'
-                    : 'Upload a document using the button in the sidebar to get started.'
+                  ? 'Upload a document to get started.'
                   : "Ask any question about your documents. I'll find relevant context and answer accurately."}
               </p>
+
+              {documents.length === 0 && (
+                <button
+                  onClick={onUpload}
+                  disabled={uploading}
+                  style={{
+                    marginTop: 24, padding: isMobile ? '13px 22px' : '14px 26px',
+                    background: theme.primary, border: 'none', borderRadius: 10,
+                    color: '#fff', cursor: uploading ? 'not-allowed' : 'pointer',
+                    display: 'inline-flex', alignItems: 'center', gap: 10,
+                    fontSize: 16, fontWeight: 600, opacity: uploading ? 0.7 : 1,
+                  }}
+                >
+                  <Upload size={18} />
+                  {uploading ? 'Uploading...' : 'Upload Document'}
+                </button>
+              )}
             </div>
 
             {documents.length > 0 && (
@@ -178,6 +196,23 @@ export default function ChatArea({ messages, streaming, onSend, selectedDoc, doc
           display: 'flex', alignItems: 'flex-end', gap: 10,
           padding: isMobile ? '10px 12px' : '14px 18px',
         }}>
+          <button
+            onClick={onUpload}
+            disabled={uploading}
+            aria-label="Upload document"
+            title="Upload document"
+            style={{
+              width: 40, height: 40, borderRadius: 10, border: 'none', flexShrink: 0,
+              background: 'transparent', color: uploading ? theme.textFaintest : theme.textMuted,
+              cursor: uploading ? 'not-allowed' : 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              transition: 'all 0.15s',
+            }}
+            onMouseEnter={e => { if (!uploading) { e.currentTarget.style.background = theme.border; e.currentTarget.style.color = theme.text } }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = uploading ? theme.textFaintest : theme.textMuted }}
+          >
+            <Paperclip size={19} style={uploading ? { animation: 'pulse 1s infinite' } : undefined} />
+          </button>
           <textarea
             ref={textareaRef}
             value={input}
