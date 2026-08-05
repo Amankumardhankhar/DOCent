@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { FileText, Trash2, Upload, ChevronDown, ChevronRight, MessageSquare, Clock, Plus, BookOpen, Info, Palette } from 'lucide-react'
+import { FileText, Trash2, Upload, ChevronDown, ChevronRight, MessageSquare, Clock, Plus, BookOpen, Info, Palette, X } from 'lucide-react'
 import { useTheme } from '../context/ThemeContext'
+import { useIsMobile } from '../hooks/useMediaQuery'
 
 function ThemeBar() {
   const { theme, setTheme, themes } = useTheme()
+  const isMobile = useIsMobile()
   const [open, setOpen] = useState(false)
 
   return (
@@ -30,7 +32,7 @@ function ThemeBar() {
               onClick={() => setTheme(t)}
               title={t.name}
               style={{
-                width: 30, height: 30, borderRadius: '50%',
+                width: isMobile ? 38 : 30, height: isMobile ? 38 : 30, borderRadius: '50%',
                 background: t.id === 'light'
                   ? 'linear-gradient(135deg, #f5f5f5 50%, #7c3aed 50%)'
                   : t.swatch,
@@ -61,24 +63,52 @@ function ThemeBar() {
 export default function Sidebar({
   documents, history, selectedDocId, onSelectDoc, onClearChat,
   onUpload, onDeleteDoc, onLoadHistory, onViewDoc, uploading,
+  isMobile, open, onClose,
 }) {
   const { theme } = useTheme()
   const [docsOpen, setDocsOpen] = useState(true)
   const [histOpen, setHistOpen] = useState(true)
 
   return (
-    <div style={{
-      width: 320, minWidth: 320, background: theme.bgSidebar,
-      borderRight: `1px solid ${theme.border}`, display: 'flex',
-      flexDirection: 'column', height: '100%', overflow: 'hidden',
-    }}>
+    <div
+      aria-hidden={isMobile && !open}
+      style={{
+        // Desktop: a fixed column in the flex row. Mobile: an off-canvas
+        // drawer, so the chat gets the full viewport width.
+        width: isMobile ? 'min(86vw, 320px)' : 320,
+        minWidth: isMobile ? 0 : 320,
+        background: theme.bgSidebar,
+        borderRight: `1px solid ${theme.border}`, display: 'flex',
+        flexDirection: 'column', height: '100%', overflow: 'hidden',
+        position: isMobile ? 'fixed' : 'relative',
+        top: 0, left: 0,
+        zIndex: isMobile ? 901 : 'auto',
+        transform: isMobile && !open ? 'translateX(-100%)' : 'translateX(0)',
+        transition: isMobile ? 'transform 0.25s ease' : 'none',
+        pointerEvents: isMobile && !open ? 'none' : 'auto',
+        paddingBottom: isMobile ? 'env(safe-area-inset-bottom)' : 0,
+      }}
+    >
       {/* Logo */}
       <div style={{
-        padding: '24px 20px 20px', borderBottom: `1px solid ${theme.border}`,
+        padding: isMobile ? '18px 16px 16px' : '24px 20px 20px',
+        borderBottom: `1px solid ${theme.border}`,
         display: 'flex', alignItems: 'center', gap: 12,
       }}>
-        <BookOpen size={28} style={{ color: theme.primaryLight }} />
-        <span style={{ color: theme.text, fontWeight: 700, fontSize: 20 }}>DOCent</span>
+        <BookOpen size={isMobile ? 24 : 28} style={{ color: theme.primaryLight, flexShrink: 0 }} />
+        <span style={{ color: theme.text, fontWeight: 700, fontSize: isMobile ? 18 : 20, flex: 1 }}>DOCent</span>
+        {isMobile && (
+          <button
+            onClick={onClose}
+            aria-label="Close menu"
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer', color: theme.textMuted,
+              padding: 6, margin: -6, display: 'flex', alignItems: 'center',
+            }}
+          >
+            <X size={22} />
+          </button>
+        )}
       </div>
 
       {/* New Chat */}
@@ -138,30 +168,33 @@ export default function Sidebar({
                 >
                   <FileText size={17} style={{ color: theme.primary, flexShrink: 0 }} />
                   <span style={{
-                    flex: 1, color: theme.textSecondary, fontSize: 15, overflow: 'hidden',
+                    flex: 1, minWidth: 0, color: theme.textSecondary, fontSize: 15, overflow: 'hidden',
                     textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                   }} title={doc.title}>{doc.title}</span>
-                  <span style={{
-                    fontSize: 11, background: theme.border2, color: theme.textMuted,
-                    borderRadius: 5, padding: '2px 7px', whiteSpace: 'nowrap', flexShrink: 0,
-                  }}>{doc.file_type}</span>
+                  {/* The type badge is the first thing to go when space is tight. */}
+                  {!isMobile && (
+                    <span style={{
+                      fontSize: 11, background: theme.border2, color: theme.textMuted,
+                      borderRadius: 5, padding: '2px 7px', whiteSpace: 'nowrap', flexShrink: 0,
+                    }}>{doc.file_type}</span>
+                  )}
                   <button
                     onClick={e => { e.stopPropagation(); onViewDoc(doc) }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.textFaintest, padding: 3, flexShrink: 0 }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.textFaintest, padding: isMobile ? 8 : 3, flexShrink: 0, display: 'flex' }}
                     onMouseEnter={e => e.currentTarget.style.color = theme.primaryLight}
                     onMouseLeave={e => e.currentTarget.style.color = theme.textFaintest}
                     title="View details & summary"
                   >
-                    <Info size={15} />
+                    <Info size={isMobile ? 18 : 15} />
                   </button>
                   <button
                     onClick={e => { e.stopPropagation(); onDeleteDoc(doc.id) }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.textFaintest, padding: 3, flexShrink: 0 }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.textFaintest, padding: isMobile ? 8 : 3, flexShrink: 0, display: 'flex' }}
                     onMouseEnter={e => e.currentTarget.style.color = theme.error}
                     onMouseLeave={e => e.currentTarget.style.color = theme.textFaintest}
                     title="Delete"
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={isMobile ? 18 : 15} />
                   </button>
                 </div>
               ))}

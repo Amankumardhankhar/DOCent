@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import { X, Upload, AlertCircle, FileText } from 'lucide-react'
 import { useTheme } from '../context/ThemeContext'
 
-export default function UploadModal({ onClose, onUpload, uploading }) {
+export default function UploadModal({ onClose, onUpload, uploading, isMobile }) {
   const { theme } = useTheme()
   const [title, setTitle] = useState('')
   const [file, setFile] = useState(null)
@@ -38,15 +38,18 @@ export default function UploadModal({ onClose, onUpload, uploading }) {
       style={{
         position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+        padding: isMobile ? 12 : 20,
       }}
       onClick={e => e.target === e.currentTarget && onClose()}
     >
       <div style={{
         background: theme.bgSurface, border: `1px solid ${theme.border2}`, borderRadius: 16,
-        padding: 40, width: 560, maxWidth: '95vw',
+        padding: isMobile ? 22 : 40,
+        width: isMobile ? '100%' : 560, maxWidth: '100%',
+        maxHeight: '90dvh', overflowY: 'auto',
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 }}>
-          <h2 style={{ color: theme.text, fontSize: 24, fontWeight: 700 }}>Upload Document</h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isMobile ? 20 : 28 }}>
+          <h2 style={{ color: theme.text, fontSize: isMobile ? 20 : 24, fontWeight: 700 }}>Upload Document</h2>
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: theme.textMuted, cursor: 'pointer' }}>
             <X size={24} />
           </button>
@@ -77,22 +80,27 @@ export default function UploadModal({ onClose, onUpload, uploading }) {
             onDrop={handleDrop}
             style={{
               border: `2px dashed ${dropBorder}`,
-              borderRadius: 12, padding: '48px 24px', textAlign: 'center',
+              borderRadius: 12, padding: isMobile ? '28px 16px' : '48px 24px', textAlign: 'center',
               cursor: 'pointer', background: dropBg,
               transition: 'all 0.2s',
             }}
           >
             {file ? (
               <>
-                <FileText size={48} style={{ color: theme.primary, marginBottom: 12 }} />
-                <div style={{ color: theme.primaryLight, fontSize: 18, fontWeight: 600, marginBottom: 6 }}>{file.name}</div>
-                <div style={{ color: theme.textFaint, fontSize: 14 }}>{(file.size / 1024).toFixed(1)} KB · Click to change</div>
+                <FileText size={isMobile ? 36 : 48} style={{ color: theme.primary, marginBottom: 12 }} />
+                <div style={{
+                  color: theme.primaryLight, fontSize: isMobile ? 16 : 18, fontWeight: 600,
+                  marginBottom: 6, overflowWrap: 'anywhere',
+                }}>{file.name}</div>
+                <div style={{ color: theme.textFaint, fontSize: 14 }}>
+                  {(file.size / 1024).toFixed(1)} KB · {isMobile ? 'Tap' : 'Click'} to change
+                </div>
               </>
             ) : (
               <>
-                <Upload size={48} style={{ color: theme.textFaintest, marginBottom: 12 }} />
-                <div style={{ color: theme.textMuted, fontSize: 18, fontWeight: 500, marginBottom: 6 }}>
-                  Drop file here or click to browse
+                <Upload size={isMobile ? 36 : 48} style={{ color: theme.textFaintest, marginBottom: 12 }} />
+                <div style={{ color: theme.textMuted, fontSize: isMobile ? 16 : 18, fontWeight: 500, marginBottom: 6 }}>
+                  {isMobile ? 'Tap to choose a file' : 'Drop file here or click to browse'}
                 </div>
                 <div style={{ color: theme.textFaintest, fontSize: 14 }}>Supports: .txt, .pdf, .docx, .md</div>
               </>

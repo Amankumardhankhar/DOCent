@@ -13,20 +13,21 @@ const INTENT_COLOR = {
 }
 
 function ConfidenceBar({ value }) {
+  const { theme } = useTheme()
   const pct = Math.round((value || 0) * 100)
   const color = pct > 70 ? '#10b981' : pct > 40 ? '#f59e0b' : '#ef4444'
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6 }}>
-      <Target size={15} style={{ color }} />
-      <div style={{ flex: 1, height: 6, background: '#2a2a2a', borderRadius: 4, overflow: 'hidden' }}>
+      <Target size={15} style={{ color, flexShrink: 0 }} />
+      <div style={{ flex: 1, height: 6, background: theme.border, borderRadius: 4, overflow: 'hidden' }}>
         <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 4, transition: 'width 0.5s' }} />
       </div>
-      <span style={{ color, fontSize: 14, fontWeight: 700, minWidth: 42 }}>{pct}%</span>
+      <span style={{ color, fontSize: 14, fontWeight: 700, minWidth: 42, flexShrink: 0 }}>{pct}%</span>
     </div>
   )
 }
 
-function Sources({ sources }) {
+function Sources({ sources, isMobile }) {
   const { theme } = useTheme()
   const [open, setOpen] = useState(false)
   if (!sources || sources.length === 0) return null
@@ -36,7 +37,8 @@ function Sources({ sources }) {
         onClick={() => setOpen(o => !o)}
         style={{
           background: 'none', border: 'none', color: theme.textMuted, cursor: 'pointer',
-          display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, padding: 0,
+          display: 'flex', alignItems: 'center', gap: 8, fontSize: 14,
+          padding: isMobile ? '4px 0' : 0,
         }}
       >
         <BookOpen size={15} />
@@ -50,15 +52,24 @@ function Sources({ sources }) {
               background: theme.bgSurface3, borderRadius: 8, padding: '12px 14px',
               border: `1px solid ${theme.border}`,
             }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                <span style={{ color: theme.primaryLight, fontSize: 14, fontWeight: 600 }}>
+              <div style={{
+                display: 'flex', justifyContent: 'space-between', marginBottom: 6,
+                gap: 8, flexWrap: 'wrap',
+              }}>
+                <span style={{
+                  color: theme.primaryLight, fontSize: 14, fontWeight: 600,
+                  overflowWrap: 'anywhere',
+                }}>
                   [{i + 1}] {s.document_title}
                 </span>
-                <span style={{ color: theme.textFaint, fontSize: 13 }}>
+                <span style={{ color: theme.textFaint, fontSize: 13, whiteSpace: 'nowrap' }}>
                   chunk {s.chunk_index} · {Math.round(s.relevance_score * 100)}% match
                 </span>
               </div>
-              <p style={{ color: theme.textMuted, fontSize: 14, lineHeight: 1.6, margin: 0 }}>{s.excerpt}</p>
+              <p style={{
+                color: theme.textMuted, fontSize: 14, lineHeight: 1.6, margin: 0,
+                overflowWrap: 'anywhere',
+              }}>{s.excerpt}</p>
             </div>
           ))}
         </div>
@@ -67,7 +78,7 @@ function Sources({ sources }) {
   )
 }
 
-function WorkflowSteps({ steps }) {
+function WorkflowSteps({ steps, isMobile }) {
   const { theme } = useTheme()
   const [open, setOpen] = useState(false)
   if (!steps || steps.length === 0) return null
@@ -77,7 +88,8 @@ function WorkflowSteps({ steps }) {
         onClick={() => setOpen(o => !o)}
         style={{
           background: 'none', border: 'none', color: theme.textFaintest, cursor: 'pointer',
-          display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, padding: 0,
+          display: 'flex', alignItems: 'center', gap: 6, fontSize: 13,
+          padding: isMobile ? '4px 0' : 0,
         }}
       >
         <Zap size={13} /> Workflow steps {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
@@ -95,17 +107,19 @@ function WorkflowSteps({ steps }) {
   )
 }
 
-export default function MessageBubble({ message }) {
+export default function MessageBubble({ message, isMobile }) {
   const { theme } = useTheme()
   const isUser = message.role === 'user'
+  const bodySize = isMobile ? 16 : 17
 
   if (isUser) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 24 }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: isMobile ? 18 : 24 }}>
         <div style={{
-          maxWidth: '72%', background: theme.userBubble, color: '#fff',
-          borderRadius: '20px 20px 5px 20px', padding: '14px 20px',
-          fontSize: 17, lineHeight: 1.65,
+          maxWidth: isMobile ? '88%' : '72%', background: theme.userBubble, color: '#fff',
+          borderRadius: '20px 20px 5px 20px',
+          padding: isMobile ? '12px 16px' : '14px 20px',
+          fontSize: bodySize, lineHeight: 1.65, overflowWrap: 'anywhere',
         }}>
           {message.content}
         </div>
@@ -114,11 +128,11 @@ export default function MessageBubble({ message }) {
   }
 
   return (
-    <div style={{ display: 'flex', gap: 14, marginBottom: 28 }}>
+    <div style={{ display: 'flex', gap: isMobile ? 10 : 14, marginBottom: isMobile ? 22 : 28 }}>
       <div style={{
-        width: 38, height: 38, borderRadius: '50%', background: theme.primary,
+        width: isMobile ? 32 : 38, height: isMobile ? 32 : 38, borderRadius: '50%', background: theme.primary,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        flexShrink: 0, fontSize: 16, fontWeight: 700, color: '#fff',
+        flexShrink: 0, fontSize: isMobile ? 14 : 16, fontWeight: 700, color: '#fff',
       }}>
         A
       </div>
@@ -138,32 +152,54 @@ export default function MessageBubble({ message }) {
               </span>
             )}
             {message.confidence !== null && (
-              <div style={{ flex: 1, minWidth: 140, maxWidth: 240 }}>
+              <div style={{ flex: 1, minWidth: 140, maxWidth: isMobile ? 'none' : 240 }}>
                 <ConfidenceBar value={message.confidence} />
               </div>
             )}
           </div>
         )}
 
-        <div style={{ color: theme.textSecondary, fontSize: 17, lineHeight: 1.75 }}>
+        <div style={{
+          color: theme.textSecondary, fontSize: bodySize, lineHeight: 1.75,
+          overflowWrap: 'anywhere',
+        }}>
           {message.streaming && message.content === '' ? (
             <span style={{ color: theme.textFaintest, animation: 'pulse 1s infinite' }}>Thinking...</span>
           ) : (
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
-                code: ({ inline, children }) => inline
-                  ? <code style={{ background: theme.border, borderRadius: 5, padding: '2px 8px', fontSize: 15, color: theme.primaryLight }}>{children}</code>
-                  : <pre style={{ background: theme.bgDeep, border: `1px solid ${theme.border}`, borderRadius: 10, padding: 18, overflow: 'auto', margin: '14px 0' }}><code style={{ color: theme.textSecondary, fontSize: 14 }}>{children}</code></pre>,
+                // react-markdown v9 dropped the `inline` prop, so block vs
+                // inline has to be derived: a fenced block spans its opening
+                // and closing fence lines, and carries a language- class when
+                // one is given.
+                code: ({ node, className, children }) => {
+                  const isBlock = /language-/.test(className || '') ||
+                    (node?.position && node.position.start.line !== node.position.end.line)
+                  return isBlock
+                    ? <pre style={{ background: theme.bgDeep, border: `1px solid ${theme.border}`, borderRadius: 10, padding: isMobile ? 12 : 18, overflowX: 'auto', margin: '14px 0', maxWidth: '100%' }}><code style={{ color: theme.textSecondary, fontSize: isMobile ? 13 : 14, whiteSpace: 'pre' }}>{children}</code></pre>
+                    : <code style={{ background: theme.border, borderRadius: 5, padding: '2px 8px', fontSize: isMobile ? 14 : 15, color: theme.primaryLight, overflowWrap: 'anywhere' }}>{children}</code>
+                },
+                // `code` renders its own <pre> above, so drop the default wrapper.
+                pre: ({ children }) => <>{children}</>,
                 p: ({ children }) => <p style={{ margin: '0 0 14px' }}>{children}</p>,
-                ul: ({ children }) => <ul style={{ paddingLeft: 22, margin: '0 0 14px' }}>{children}</ul>,
-                ol: ({ children }) => <ol style={{ paddingLeft: 22, margin: '0 0 14px' }}>{children}</ol>,
+                ul: ({ children }) => <ul style={{ paddingLeft: isMobile ? 20 : 22, margin: '0 0 14px' }}>{children}</ul>,
+                ol: ({ children }) => <ol style={{ paddingLeft: isMobile ? 20 : 22, margin: '0 0 14px' }}>{children}</ol>,
                 li: ({ children }) => <li style={{ marginBottom: 6 }}>{children}</li>,
-                h1: ({ children }) => <h1 style={{ color: theme.text, fontSize: 22, fontWeight: 700, margin: '18px 0 10px' }}>{children}</h1>,
-                h2: ({ children }) => <h2 style={{ color: theme.text, fontSize: 19, fontWeight: 600, margin: '16px 0 8px' }}>{children}</h2>,
-                h3: ({ children }) => <h3 style={{ color: theme.textSecondary, fontSize: 17, fontWeight: 600, margin: '14px 0 6px' }}>{children}</h3>,
+                h1: ({ children }) => <h1 style={{ color: theme.text, fontSize: isMobile ? 20 : 22, fontWeight: 700, margin: '18px 0 10px' }}>{children}</h1>,
+                h2: ({ children }) => <h2 style={{ color: theme.text, fontSize: isMobile ? 18 : 19, fontWeight: 600, margin: '16px 0 8px' }}>{children}</h2>,
+                h3: ({ children }) => <h3 style={{ color: theme.textSecondary, fontSize: isMobile ? 16 : 17, fontWeight: 600, margin: '14px 0 6px' }}>{children}</h3>,
                 strong: ({ children }) => <strong style={{ color: theme.text, fontWeight: 700 }}>{children}</strong>,
                 blockquote: ({ children }) => <blockquote style={{ borderLeft: `3px solid ${theme.primary}`, paddingLeft: 14, color: theme.textMuted, margin: '14px 0' }}>{children}</blockquote>,
+                // GFM tables have no natural narrow layout — scroll them
+                // inside their own box rather than stretching the page.
+                table: ({ children }) => (
+                  <div style={{ overflowX: 'auto', margin: '14px 0', maxWidth: '100%' }}>
+                    <table style={{ borderCollapse: 'collapse', fontSize: isMobile ? 14 : 15 }}>{children}</table>
+                  </div>
+                ),
+                th: ({ children }) => <th style={{ border: `1px solid ${theme.border}`, padding: '8px 12px', textAlign: 'left', color: theme.text, whiteSpace: 'nowrap' }}>{children}</th>,
+                td: ({ children }) => <td style={{ border: `1px solid ${theme.border}`, padding: '8px 12px' }}>{children}</td>,
               }}
             >
               {message.content}
@@ -179,8 +215,8 @@ export default function MessageBubble({ message }) {
 
         {!message.streaming && (
           <>
-            <WorkflowSteps steps={message.steps} />
-            <Sources sources={message.sources} />
+            <WorkflowSteps steps={message.steps} isMobile={isMobile} />
+            <Sources sources={message.sources} isMobile={isMobile} />
           </>
         )}
       </div>

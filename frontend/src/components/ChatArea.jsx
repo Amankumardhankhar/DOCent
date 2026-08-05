@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState } from 'react'
-import { Send, FileSearch, Sparkles, Globe } from 'lucide-react'
+import { Send, FileSearch, Sparkles, Globe, Menu } from 'lucide-react'
 import MessageBubble from './MessageBubble'
 import { useTheme } from '../context/ThemeContext'
 
@@ -10,7 +10,7 @@ const SUGGESTIONS = [
   'What conclusions does this document draw?',
 ]
 
-export default function ChatArea({ messages, streaming, onSend, selectedDoc, documents }) {
+export default function ChatArea({ messages, streaming, onSend, selectedDoc, documents, isMobile, onOpenSidebar }) {
   const { theme } = useTheme()
   const [input, setInput] = useState('')
   const bottomRef = useRef()
@@ -31,6 +31,9 @@ export default function ChatArea({ messages, streaming, onSend, selectedDoc, doc
   }
 
   const handleKey = (e) => {
+    // On phones Enter is the newline key — sending on it makes multi-line
+    // queries impossible, so there the send button is the only way.
+    if (isMobile) return
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       handleSend()
@@ -41,66 +44,111 @@ export default function ChatArea({ messages, streaming, onSend, selectedDoc, doc
   const isEmpty = messages.length === 0
   const canSend = input.trim() && !streaming && documents.length > 0
 
+  const maxTextareaHeight = isMobile ? 120 : 180
+
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: theme.bg, overflow: 'hidden' }}>
+    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', background: theme.bg, overflow: 'hidden' }}>
 
       {/* Header */}
       <div style={{
-        padding: '18px 32px', borderBottom: `1px solid ${theme.border}`,
-        display: 'flex', alignItems: 'center', gap: 14,
+        padding: isMobile ? '12px 14px' : '18px 32px',
+        borderBottom: `1px solid ${theme.border}`,
+        display: 'flex', alignItems: 'center', gap: isMobile ? 10 : 14,
+        flexShrink: 0,
       }}>
-        <Sparkles size={22} style={{ color: theme.primary }} />
-        <span style={{ color: theme.text, fontWeight: 700, fontSize: 18 }}>
+        {isMobile ? (
+          <button
+            onClick={onOpenSidebar}
+            aria-label="Open menu"
+            style={{
+              background: 'none', border: 'none', cursor: 'pointer', color: theme.text,
+              padding: 6, margin: -6, display: 'flex', alignItems: 'center', flexShrink: 0,
+            }}
+          >
+            <Menu size={24} />
+          </button>
+        ) : (
+          <Sparkles size={22} style={{ color: theme.primary, flexShrink: 0 }} />
+        )}
+
+        <span style={{
+          color: theme.text, fontWeight: 700, fontSize: isMobile ? 16 : 18,
+          flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+        }}>
           {selectedDocName ? `Querying: ${selectedDocName}` : 'All Documents'}
         </span>
+
         {selectedDoc ? (
           <span style={{
             fontSize: 13, padding: '4px 12px', background: theme.primaryDim,
             color: theme.primaryLight, borderRadius: 12, border: `1px solid ${theme.primaryBorder}`,
-            display: 'flex', alignItems: 'center', gap: 5,
+            display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0, whiteSpace: 'nowrap',
           }}>
-            <FileSearch size={13} /> Focused on document
+            <FileSearch size={13} /> {isMobile ? 'Focused' : 'Focused on document'}
           </span>
         ) : (
-          <span style={{ fontSize: 14, color: theme.textFaintest, display: 'flex', alignItems: 'center', gap: 5 }}>
-            <Globe size={14} /> Searching {documents.length} document{documents.length !== 1 ? 's' : ''}
+          <span style={{
+            fontSize: isMobile ? 13 : 14, color: theme.textFaintest,
+            display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0, whiteSpace: 'nowrap',
+          }}>
+            <Globe size={14} />
+            {isMobile
+              ? `${documents.length} doc${documents.length !== 1 ? 's' : ''}`
+              : `Searching ${documents.length} document${documents.length !== 1 ? 's' : ''}`}
           </span>
         )}
       </div>
 
       {/* Messages */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '32px 40px', maxWidth: 900, width: '100%', margin: '0 auto' }}>
+      <div style={{
+        flex: 1, overflowY: 'auto',
+        padding: isMobile ? '18px 14px' : '32px 40px',
+        maxWidth: 900, width: '100%', margin: '0 auto',
+        WebkitOverflowScrolling: 'touch',
+      }}>
         {isEmpty ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 80, gap: 32 }}>
+          <div style={{
+            display: 'flex', flexDirection: 'column', alignItems: 'center',
+            paddingTop: isMobile ? 32 : 80, gap: isMobile ? 24 : 32,
+          }}>
             <div style={{ textAlign: 'center' }}>
               <div style={{
-                width: 80, height: 80, borderRadius: '50%',
+                width: isMobile ? 64 : 80, height: isMobile ? 64 : 80, borderRadius: '50%',
                 background: `linear-gradient(135deg, ${theme.primary}, ${theme.primaryLight})`,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                margin: '0 auto 20px', fontSize: 36,
+                margin: '0 auto 20px', fontSize: isMobile ? 30 : 36,
               }}>
                 🧠
               </div>
-              <h2 style={{ color: theme.text, fontSize: 28, fontWeight: 700, marginBottom: 12 }}>
+              <h2 style={{ color: theme.text, fontSize: isMobile ? 24 : 28, fontWeight: 700, marginBottom: 12 }}>
                 DOCent
               </h2>
-              <p style={{ color: theme.textFaint, fontSize: 17, maxWidth: 440, lineHeight: 1.7, margin: '0 auto' }}>
+              <p style={{
+                color: theme.textFaint, fontSize: isMobile ? 15 : 17, maxWidth: 440,
+                lineHeight: 1.7, margin: '0 auto',
+              }}>
                 {documents.length === 0
-                  ? 'Upload a document using the button in the sidebar to get started.'
+                  ? isMobile
+                    ? 'Tap the menu icon to upload a document and get started.'
+                    : 'Upload a document using the button in the sidebar to get started.'
                   : "Ask any question about your documents. I'll find relevant context and answer accurately."}
               </p>
             </div>
 
             {documents.length > 0 && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, maxWidth: 560, width: '100%' }}>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr',
+                gap: isMobile ? 10 : 14, maxWidth: 560, width: '100%',
+              }}>
                 {SUGGESTIONS.map((s, i) => (
                   <button
                     key={i}
                     onClick={() => { setInput(s); textareaRef.current?.focus() }}
                     style={{
                       background: theme.bgSurface2, border: `1px solid ${theme.border2}`, borderRadius: 12,
-                      padding: '16px 18px', color: theme.textMuted, cursor: 'pointer',
-                      fontSize: 15, textAlign: 'left', lineHeight: 1.5,
+                      padding: isMobile ? '14px 16px' : '16px 18px', color: theme.textMuted, cursor: 'pointer',
+                      fontSize: isMobile ? 14 : 15, textAlign: 'left', lineHeight: 1.5,
                       transition: 'all 0.15s',
                     }}
                     onMouseEnter={e => { e.currentTarget.style.borderColor = theme.primary; e.currentTarget.style.color = theme.text }}
@@ -113,38 +161,50 @@ export default function ChatArea({ messages, streaming, onSend, selectedDoc, doc
             )}
           </div>
         ) : (
-          messages.map(msg => <MessageBubble key={msg.id} message={msg} />)
+          messages.map(msg => <MessageBubble key={msg.id} message={msg} isMobile={isMobile} />)
         )}
         <div ref={bottomRef} />
       </div>
 
       {/* Input area */}
-      <div style={{ padding: '16px 40px 28px', maxWidth: 900, width: '100%', margin: '0 auto' }}>
+      <div style={{
+        padding: isMobile
+          ? '10px 12px calc(10px + env(safe-area-inset-bottom))'
+          : '16px 40px 28px',
+        maxWidth: 900, width: '100%', margin: '0 auto', flexShrink: 0,
+      }}>
         <div style={{
           background: theme.bgSurface2, border: `1px solid ${theme.border3}`, borderRadius: 16,
-          display: 'flex', alignItems: 'flex-end', gap: 10, padding: '14px 18px',
+          display: 'flex', alignItems: 'flex-end', gap: 10,
+          padding: isMobile ? '10px 12px' : '14px 18px',
         }}>
           <textarea
             ref={textareaRef}
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={handleKey}
-            placeholder={documents.length === 0 ? 'Upload a document to start chatting...' : 'Ask anything about your documents...'}
+            placeholder={documents.length === 0
+              ? (isMobile ? 'Upload a document first...' : 'Upload a document to start chatting...')
+              : (isMobile ? 'Ask anything...' : 'Ask anything about your documents...')}
             disabled={streaming || documents.length === 0}
             rows={1}
             style={{
-              flex: 1, background: 'transparent', border: 'none', outline: 'none',
-              color: theme.text, fontSize: 17, resize: 'none', fontFamily: 'inherit',
-              lineHeight: 1.6, maxHeight: 180, overflowY: 'auto',
+              flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none',
+              color: theme.text,
+              // Must stay >= 16px: iOS Safari auto-zooms into smaller inputs on focus.
+              fontSize: isMobile ? 16 : 17,
+              resize: 'none', fontFamily: 'inherit',
+              lineHeight: 1.6, maxHeight: maxTextareaHeight, overflowY: 'auto',
             }}
             onInput={e => {
               e.target.style.height = 'auto'
-              e.target.style.height = Math.min(e.target.scrollHeight, 180) + 'px'
+              e.target.style.height = Math.min(e.target.scrollHeight, maxTextareaHeight) + 'px'
             }}
           />
           <button
             onClick={handleSend}
             disabled={!canSend}
+            aria-label="Send"
             style={{
               width: 44, height: 44, borderRadius: 10, border: 'none', flexShrink: 0,
               background: canSend ? theme.primary : theme.border,
@@ -157,8 +217,11 @@ export default function ChatArea({ messages, streaming, onSend, selectedDoc, doc
             <Send size={18} />
           </button>
         </div>
-        <div style={{ color: theme.textFaintest, fontSize: 13, marginTop: 10, textAlign: 'center' }}>
-          Enter to send · Shift+Enter for new line · Powered by Gemini
+        <div style={{
+          color: theme.textFaintest, fontSize: isMobile ? 12 : 13,
+          marginTop: isMobile ? 7 : 10, textAlign: 'center',
+        }}>
+          {isMobile ? 'Powered by Gemini' : 'Enter to send · Shift+Enter for new line · Powered by Gemini'}
         </div>
       </div>
     </div>

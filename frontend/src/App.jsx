@@ -5,18 +5,35 @@ import UploadModal from './components/UploadModal'
 import DocumentDetail from './components/DocumentDetail'
 import { useDocuments } from './hooks/useDocuments'
 import { useChat } from './hooks/useChat'
+import { useIsMobile } from './hooks/useMediaQuery'
 import { ThemeProvider, useTheme } from './context/ThemeContext'
 
 function AppInner() {
   const [showUpload, setShowUpload] = useState(false)
   const [selectedDocId, setSelectedDocId] = useState(null)
   const [viewingDoc, setViewingDoc] = useState(null)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const { theme } = useTheme()
+  const isMobile = useIsMobile()
   const { documents, uploading, uploadDocument, deleteDocument } = useDocuments()
   const { messages, history, streaming, error, sendMessage, clearMessages, fetchHistory, loadFromHistory } = useChat()
 
   useEffect(() => { fetchHistory() }, [fetchHistory])
+
+  // The drawer only exists on mobile — leaving it "open" while resizing to
+  // desktop would strand the backdrop over the layout.
+  useEffect(() => { if (!isMobile) setSidebarOpen(false) }, [isMobile])
+
+  // Stop the page behind the drawer from scrolling under the user's finger.
+  useEffect(() => {
+    if (!isMobile || !sidebarOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [isMobile, sidebarOpen])
+
+  const closeSidebar = () => setSidebarOpen(false)
 
   const handleSend = (query) => sendMessage(query, selectedDocId)
 
@@ -25,8 +42,15 @@ function AppInner() {
     deleteDocument(id)
   }
 
+  // On mobile every sidebar action should hand the screen back to the chat.
+  const handleSelectDoc = (id) => { setSelectedDocId(id); closeSidebar() }
+  const handleLoadHistory = (h) => { loadFromHistory(h); closeSidebar() }
+  const handleClearChat = () => { clearMessages(); closeSidebar() }
+  const handleUploadClick = () => { setShowUpload(true); closeSidebar() }
+  const handleViewDoc = (doc) => { setViewingDoc(doc); closeSidebar() }
+
   return (
-    <div style={{ display: 'flex', height: '100vh', background: theme.bg, color: theme.text, overflow: 'hidden' }}>
+    <div style={{ display: 'flex', height: '100%', background: theme.bg, color: theme.text, overflow: 'hidden' }}>
       <style>{`
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -36,17 +60,27 @@ function AppInner() {
         @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
       `}</style>
 
+      {isMobile && sidebarOpen && (
+        <div
+          onClick={closeSidebar}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 900 }}
+        />
+      )}
+
       <Sidebar
         documents={documents}
         history={history}
         selectedDocId={selectedDocId}
-        onSelectDoc={setSelectedDocId}
-        onClearChat={clearMessages}
-        onUpload={() => setShowUpload(true)}
+        onSelectDoc={handleSelectDoc}
+        onClearChat={handleClearChat}
+        onUpload={handleUploadClick}
         onDeleteDoc={handleDeleteDoc}
-        onLoadHistory={loadFromHistory}
-        onViewDoc={setViewingDoc}
+        onLoadHistory={handleLoadHistory}
+        onViewDoc={handleViewDoc}
         uploading={uploading}
+        isMobile={isMobile}
+        open={sidebarOpen}
+        onClose={closeSidebar}
       />
 
       <ChatArea
@@ -55,6 +89,8 @@ function AppInner() {
         onSend={handleSend}
         selectedDoc={selectedDocId}
         documents={documents}
+        isMobile={isMobile}
+        onOpenSidebar={() => setSidebarOpen(true)}
       />
 
       {showUpload && (
@@ -62,6 +98,7 @@ function AppInner() {
           onClose={() => setShowUpload(false)}
           onUpload={uploadDocument}
           uploading={uploading}
+          isMobile={isMobile}
         />
       )}
 
@@ -69,14 +106,20 @@ function AppInner() {
         <DocumentDetail
           doc={viewingDoc}
           onClose={() => setViewingDoc(null)}
+          isMobile={isMobile}
         />
       )}
 
       {error && (
         <div style={{
-          position: 'fixed', bottom: 28, right: 28, background: theme.bgSurface,
+          position: 'fixed',
+          bottom: isMobile ? 'calc(12px + env(safe-area-inset-bottom))' : 28,
+          right: isMobile ? 12 : 28,
+          left: isMobile ? 12 : 'auto',
+          background: theme.bgSurface,
           border: `1px solid ${theme.error}`, borderRadius: 10, padding: '12px 18px',
-          color: theme.error, fontSize: 15, maxWidth: 340, zIndex: 999,
+          color: theme.error, fontSize: isMobile ? 14 : 15,
+          maxWidth: isMobile ? 'none' : 340, zIndex: 999,
         }}>
           {error}
         </div>

@@ -3,7 +3,7 @@ import { X, FileText, Hash, AlignLeft, Loader, Tag, BarChart2 } from 'lucide-rea
 import { api } from '../api/client'
 import { useTheme } from '../context/ThemeContext'
 
-export default function DocumentDetail({ doc, onClose }) {
+export default function DocumentDetail({ doc, onClose, isMobile }) {
   const { theme } = useTheme()
   const [summary, setSummary] = useState(doc.summary || null)
   const [keywords, setKeywords] = useState(doc.keywords || [])
@@ -28,49 +28,63 @@ export default function DocumentDetail({ doc, onClose }) {
     <div style={{
       position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+      padding: isMobile ? 12 : 20,
     }}
       onClick={e => e.target === e.currentTarget && onClose()}
     >
       <div style={{
         background: theme.bgSurface, border: `1px solid ${theme.border2}`, borderRadius: 16,
-        padding: 40, width: 620, maxWidth: '95vw', maxHeight: '85vh',
+        padding: isMobile ? 22 : 40,
+        width: isMobile ? '100%' : 620, maxWidth: '100%', maxHeight: '90dvh',
         overflowY: 'auto',
       }}>
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 28 }}>
-          <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: isMobile ? 20 : 28 }}>
+          <div style={{ display: 'flex', gap: isMobile ? 10 : 14, alignItems: 'center', minWidth: 0 }}>
             <div style={{
-              width: 52, height: 52, borderRadius: 12, background: theme.primaryDim,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              width: isMobile ? 42 : 52, height: isMobile ? 42 : 52, borderRadius: 12, background: theme.primaryDim,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
             }}>
-              <FileText size={26} style={{ color: theme.primary }} />
+              <FileText size={isMobile ? 21 : 26} style={{ color: theme.primary }} />
             </div>
-            <div>
-              <h2 style={{ color: theme.text, fontSize: 22, fontWeight: 700, marginBottom: 4 }}>{doc.title}</h2>
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{
+                color: theme.text, fontSize: isMobile ? 18 : 22, fontWeight: 700,
+                marginBottom: 4, overflowWrap: 'anywhere',
+              }}>{doc.title}</h2>
               <span style={{
                 fontSize: 13, padding: '3px 10px', background: theme.border2, color: theme.textMuted, borderRadius: 6,
               }}>.{doc.file_type}</span>
             </div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: theme.textMuted, cursor: 'pointer', padding: 4 }}>
+          <button onClick={onClose} aria-label="Close" style={{
+            background: 'none', border: 'none', color: theme.textMuted, cursor: 'pointer',
+            padding: 4, flexShrink: 0, display: 'flex',
+          }}>
             <X size={22} />
           </button>
         </div>
 
         {/* Stats */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 28 }}>
+        <div style={{
+          display: 'grid', gridTemplateColumns: '1fr 1fr 1fr',
+          gap: isMobile ? 8 : 12, marginBottom: isMobile ? 20 : 28,
+        }}>
           {[
-            { icon: <Hash size={18} />, label: 'Words', value: doc.word_count?.toLocaleString() },
-            { icon: <AlignLeft size={18} />, label: 'Characters', value: doc.char_count?.toLocaleString() },
-            { icon: <BarChart2 size={18} />, label: 'Type', value: doc.file_type?.toUpperCase() },
+            { icon: <Hash size={isMobile ? 16 : 18} />, label: 'Words', value: doc.word_count?.toLocaleString() },
+            { icon: <AlignLeft size={isMobile ? 16 : 18} />, label: 'Characters', value: doc.char_count?.toLocaleString() },
+            { icon: <BarChart2 size={isMobile ? 16 : 18} />, label: 'Type', value: doc.file_type?.toUpperCase() },
           ].map((s, i) => (
             <div key={i} style={{
               background: theme.bgDeep, border: `1px solid ${theme.border}`, borderRadius: 10,
-              padding: '16px', textAlign: 'center',
+              padding: isMobile ? '12px 6px' : '16px', textAlign: 'center', minWidth: 0,
             }}>
               <div style={{ color: theme.primary, marginBottom: 6, display: 'flex', justifyContent: 'center' }}>{s.icon}</div>
-              <div style={{ color: theme.text, fontSize: 20, fontWeight: 700, marginBottom: 2 }}>{s.value}</div>
-              <div style={{ color: theme.textFaint, fontSize: 13 }}>{s.label}</div>
+              <div style={{
+                color: theme.text, fontSize: isMobile ? 15 : 20, fontWeight: 700, marginBottom: 2,
+                overflowWrap: 'anywhere',
+              }}>{s.value}</div>
+              <div style={{ color: theme.textFaint, fontSize: isMobile ? 11 : 13 }}>{s.label}</div>
             </div>
           ))}
         </div>
