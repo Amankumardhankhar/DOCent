@@ -10,9 +10,67 @@ import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 from services.gemini import generate_text, generate_stream
 from services.retrieval import retrieve_relevant_chunks, compute_confidence
+from config import settings
+
+
+_STOPWORDS = {
+    "the", "a", "an", "and", "or", "but", "of", "to", "in", "on", "for", "with",
+    "is", "are", "was", "were", "be", "been", "this", "that", "these", "those",
+    "what", "which", "who", "whom", "how", "why", "when", "where", "does", "do",
+    "did", "can", "could", "should", "would", "about", "from", "it", "its", "as",
+    "me", "my", "you", "your", "i", "please", "tell", "give",
+}
+
+# Ordered: the more specific readings win over a bare question mark.
+_INTENT_PATTERNS = [
+    ("comparison", r"\b(compare|comparison|contrast|difference|differences|differ|versus|vs\.?)\b"),
+    ("summary_request", r"\b(summar\w*|overview|tl;?dr|gist|recap|brief\w*|"
+                        r"(key|main|major) (points|findings|takeaways|conclusions))\b"),
+    # Deliberately narrow. "What is/are the ..." also opens plenty of
+    # non-definition questions ("what are the key findings"), and reading
+    # those as definitions is worse than reading them as plain questions.
+    ("definition", r"(\bdefine\b|\bdefinition\b|\bmeaning of\b|\bwhat does .+ mean\b)"),
+]
+
+
+def analyze_query(query: str) -> dict:
+    """Classify intent and pull keywords without calling the model.
+
+    The result only ever selects one of four instruction sentences for the
+    RAG prompt, which does not justify a whole generation call — especially
+    on a free tier, where it doubled the per-question cost and added a round
+    trip to every answer.
+    """
+    import re
+
+    lowered = query.lower()
+
+    intent = "other"
+    for name, pattern in _INTENT_PATTERNS:
+        if re.search(pattern, lowered):
+            intent = name
+            break
+    else:
+        if "?" in query or re.match(r"^\s*(what|which|who|how|why|when|where|is|are|does|do|did|can)\b", lowered):
+            intent = "question"
+
+    words = re.findall(r"[a-z0-9][a-z0-9'-]+", lowered)
+    seen, keywords = set(), []
+    for w in words:
+        if w in _STOPWORDS or len(w) < 3 or w in seen:
+            continue
+        seen.add(w)
+        keywords.append(w)
+        if len(keywords) == 5:
+            break
+
+    return {"intent": intent, "keywords": keywords, "is_document_specific": False}
 
 
 async def step_analyze_query(query: str) -> dict:
+    if not settings.llm_query_analysis:
+        return analyze_query(query)
+
     prompt = (
         "Analyze the following user query and return a JSON object with exactly these fields:\n"
         '  "intent": one of ["question", "summary_request", "comparison", "definition", "other"]\n'
@@ -29,7 +87,7 @@ async def step_analyze_query(query: str) -> dict:
     try:
         return json.loads(raw)
     except Exception:
-        return {"intent": "question", "keywords": [], "is_document_specific": False}
+        return analyze_query(query)
 
 
 def build_rag_prompt(query: str, chunks: list[dict], intent: str) -> str:

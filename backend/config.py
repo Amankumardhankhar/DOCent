@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     # seconds than a spinner that pays out a minute later.
     gemini_max_retries: int = 3
     gemini_retry_base_delay: float = 2.0
+    # Intent classification runs locally by default. It only picks one of four
+    # prompt instructions, and spending a generation call on it doubled the
+    # per-question quota cost. Set true to restore the model-based version.
+    llm_query_analysis: bool = False
     generation_model: str = "gemini-3-flash-preview"
 
     class Config:
