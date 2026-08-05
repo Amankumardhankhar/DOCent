@@ -16,17 +16,22 @@ class Settings(BaseSettings):
     chunk_overlap: int = 50
     top_k_chunks: int = 5
     embedding_model: str = "models/gemini-embedding-001"
-    # Chunks embedded per API request. Gemini caps a batch at 100.
-    embedding_batch_size: int = 64
+    # Chunks per embedding request. Batching made indexing dramatically
+    # faster, but batched vectors could not be confirmed to come back in
+    # request order, and a misaligned vector produces confident nonsense
+    # rather than an error. Back to one per request until that is verified
+    # against the live API; raise it only after checking retrieval quality.
+    embedding_batch_size: int = 1
     # Retry budget for rate-limited Gemini calls. Someone is waiting on the
     # other end, so this is deliberately short: better a clear error in
     # seconds than a spinner that pays out a minute later.
     gemini_max_retries: int = 3
     gemini_retry_base_delay: float = 2.0
-    # Intent classification runs locally by default. It only picks one of four
-    # prompt instructions, and spending a generation call on it doubled the
-    # per-question quota cost. Set true to restore the model-based version.
-    llm_query_analysis: bool = False
+    # Model-based query analysis, as originally written. The local classifier
+    # halves the generation calls per question, but it also changes which
+    # instruction the RAG prompt carries, so it is off by default while
+    # answer quality is the concern. Set false to halve quota use again.
+    llm_query_analysis: bool = True
     generation_model: str = "gemini-3-flash-preview"
 
     class Config:

@@ -54,18 +54,30 @@ async def get_embeddings(texts: list[str]) -> list[list[float]]:
         batch = texts[start:start + size]
 
         def _embed(b=batch):
+            # With a batch of one, send the bare string. That is the exact
+            # call the per-chunk implementation made, so the default path
+            # stays byte-for-byte the behaviour that was known to retrieve
+            # well.
+            content = b[0] if len(b) == 1 else b
             return genai.embed_content(
                 model=settings.embedding_model,
-                content=b,
+                content=content,
                 task_type="retrieval_document",
             )["embedding"]
 
         result = await _with_retry(_embed)
-        # A single-item batch can come back as one flat vector rather than a
-        # list of vectors; normalise so callers always get a list of lists.
         if result and isinstance(result[0], (int, float)):
             result = [result]
         out.extend(result)
+
+    # A vector paired with the wrong chunk does not fail loudly — it quietly
+    # returns confident, irrelevant answers. Refuse to store a mismatch.
+    if len(out) != len(texts):
+        raise RuntimeError(
+            f"Embedding count mismatch: asked for {len(texts)}, received "
+            f"{len(out)}. Refusing to index, as chunks and vectors would be "
+            f"misaligned."
+        )
 
     return out
 
