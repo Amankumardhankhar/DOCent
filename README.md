@@ -189,6 +189,10 @@ This is separation, not authentication. Whoever holds the cookie holds the sessi
 
 Rows created before scoping existed have a `NULL` session_id and are visible to nobody.
 
+**Deploying behind an iframe** — a Hugging Face Space page embeds the app cross-site, which makes the session cookie third-party. Set `SESSION_COOKIE_SAMESITE=none` there, or the browser withholds the cookie and every request arrives as a brand-new visitor. It implies `Secure`, which HF already provides.
+
+**Storage is ephemeral on free Space hardware** — `documents.db` and `chroma_db/` live in the container filesystem and are wiped whenever the Space rebuilds or sleeps, taking every session's uploads with them. Attach persistent storage and point `DATABASE_URL` and `CHROMA_PATH` at `/data` to keep them.
+
 `backend/test_session_isolation.py` verifies the boundary end-to-end with Gemini stubbed out, so it runs offline and costs nothing:
 
 ```bash

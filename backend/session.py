@@ -22,6 +22,20 @@ def _new_session_id() -> str:
     return secrets.token_urlsafe(32)
 
 
+def _cookie_policy() -> tuple[str, bool]:
+    """SameSite and Secure, reconciled.
+
+    Browsers reject `SameSite=None` unless `Secure` is also set, so honouring
+    the samesite setting alone would silently drop the cookie entirely. Force
+    Secure on in that case rather than fail closed at runtime.
+    """
+    samesite = settings.session_cookie_samesite.strip().lower()
+    if samesite not in ("lax", "strict", "none"):
+        samesite = "lax"
+    secure = settings.session_cookie_secure or samesite == "none"
+    return samesite, secure
+
+
 class SessionMiddleware(BaseHTTPMiddleware):
     """Resolve the caller's session id before the route runs, and set the
     cookie on the way out.
@@ -38,13 +52,14 @@ class SessionMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
 
         if not existing:
+            samesite, secure = _cookie_policy()
             response.set_cookie(
                 COOKIE_NAME,
                 session_id,
                 max_age=COOKIE_MAX_AGE,
                 httponly=True,
-                samesite="lax",
-                secure=settings.session_cookie_secure,
+                samesite=samesite,
+                secure=secure,
                 path="/",
             )
         return response
