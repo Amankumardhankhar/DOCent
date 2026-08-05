@@ -1,14 +1,22 @@
 import { useState, useCallback, useRef } from 'react'
 import { workflowQueryStream, api } from '../api/client'
+import { takeBootstrap } from '../api/bootstrap'
 
 export function useChat() {
+  const preloadedHistory = useRef(takeBootstrap('history'))
   const [messages, setMessages] = useState([])
-  const [history, setHistory] = useState([])
+  const [history, setHistory] = useState(() => preloadedHistory.current || [])
   const [streaming, setStreaming] = useState(false)
   const [error, setError] = useState(null)
   const streamingIdRef = useRef(null)
 
   const fetchHistory = useCallback(async () => {
+    // The server embedded history in the HTML; skip the first round trip and
+    // let later calls (after a query completes) refresh it normally.
+    if (preloadedHistory.current) {
+      preloadedHistory.current = null
+      return
+    }
     try {
       const h = await api.getHistory()
       setHistory(h)

@@ -6,6 +6,7 @@ Multi-step AI workflow:
   Step 4 - Structure output : wrap with citations, confidence, metadata
 """
 
+import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 from services.gemini import generate_text, generate_stream
 from services.retrieval import retrieve_relevant_chunks, compute_confidence
@@ -61,13 +62,16 @@ async def run_workflow(
 
     # Step 1: Analyze query
     steps.append({"step": 1, "name": "Analyze Query", "status": "running"})
-    analysis = await step_analyze_query(query)
+    # Independent of each other, so overlap the two round trips.
+    analysis, chunks = await asyncio.gather(
+        step_analyze_query(query),
+        retrieve_relevant_chunks(query, db, session_id, document_id=document_id),
+    )
     steps[-1]["status"] = "done"
     steps[-1]["output"] = analysis
 
     # Step 2: Retrieve context
     steps.append({"step": 2, "name": "Retrieve Context", "status": "running"})
-    chunks = await retrieve_relevant_chunks(query, db, session_id, document_id=document_id)
     confidence = compute_confidence(chunks)
     steps[-1]["status"] = "done"
     steps[-1]["output"] = {"chunks_retrieved": len(chunks), "confidence": confidence}
@@ -109,12 +113,14 @@ async def run_workflow_stream(
     """Yields SSE-compatible dicts for streaming."""
     import json
 
-    # Step 1
-    analysis = await step_analyze_query(query)
+    # Intent analysis and retrieval are independent, and each costs a Gemini
+    # round trip. Run them together rather than paying for them back to back.
+    analysis, chunks = await asyncio.gather(
+        step_analyze_query(query),
+        retrieve_relevant_chunks(query, db, session_id, document_id=document_id),
+    )
     yield {"event": "step", "data": json.dumps({"step": 1, "name": "Analyze Query", "output": analysis})}
 
-    # Step 2
-    chunks = await retrieve_relevant_chunks(query, db, session_id, document_id=document_id)
     confidence = compute_confidence(chunks)
     yield {"event": "step", "data": json.dumps({"step": 2, "name": "Retrieve Context", "output": {"chunks_retrieved": len(chunks), "confidence": confidence}})}
 

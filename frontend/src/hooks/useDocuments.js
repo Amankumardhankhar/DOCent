@@ -1,8 +1,10 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { api } from '../api/client'
+import { takeBootstrap } from '../api/bootstrap'
 
 export function useDocuments() {
-  const [documents, setDocuments] = useState([])
+  const preloaded = useRef(takeBootstrap('documents'))
+  const [documents, setDocuments] = useState(() => preloaded.current || [])
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState(null)
@@ -19,7 +21,14 @@ export function useDocuments() {
     }
   }, [])
 
-  useEffect(() => { fetchDocuments() }, [fetchDocuments])
+  useEffect(() => {
+    // Server-embedded data means the list is already current on first paint.
+    if (preloaded.current) {
+      preloaded.current = null
+      return
+    }
+    fetchDocuments()
+  }, [fetchDocuments])
 
   const uploadDocument = useCallback(async (title, content, file) => {
     setUploading(true)

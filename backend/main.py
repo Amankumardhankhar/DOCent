@@ -1,13 +1,19 @@
+import gzip
+import json
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.gzip import GZipMiddleware
 from contextlib import asynccontextmanager
 from config import settings
-from database import init_db
+from database import init_db, get_db
+from models import Document, QueryHistory
 from routers import documents, query, workflow
-from session import SessionMiddleware
+from session import SessionMiddleware, get_session_id
 
 
 @asynccontextmanager
@@ -66,6 +72,90 @@ class CachedStaticFiles(StaticFiles):
 # Skipped during local dev where Vite serves the frontend on its own port.
 frontend_dist = os.getenv("FRONTEND_DIST", "/app/frontend_dist")
 if os.path.isdir(frontend_dist):
+    index_path = os.path.join(frontend_dist, "index.html")
+
+    @app.get("/", response_class=HTMLResponse)
+    async def index(
+        request: Request,
+        db: AsyncSession = Depends(get_db),
+        session_id: str = Depends(get_session_id),
+    ):
+        """Serve the shell with this session's data already embedded.
+
+        Hosting adds seconds of latency to every request regardless of size,
+        and the browser cannot even begin fetching data until the bundle has
+        downloaded and run. Shipping documents and history inside the HTML
+        turns three sequential round trips into one.
+        """
+        with open(index_path, encoding="utf-8") as f:
+            html = f.read()
+
+        docs = (
+            await db.execute(
+                select(Document)
+                .where(Document.session_id == session_id)
+                .order_by(Document.created_at.desc())
+            )
+        ).scalars().all()
+
+        history = (
+            await db.execute(
+                select(QueryHistory)
+                .where(QueryHistory.session_id == session_id)
+                .order_by(QueryHistory.created_at.desc())
+                .limit(50)
+            )
+        ).scalars().all()
+
+        bootstrap = {
+            "documents": [
+                {
+                    "id": d.id,
+                    "title": d.title,
+                    "file_type": d.file_type,
+                    "word_count": d.word_count,
+                    "char_count": d.char_count,
+                    "summary": d.summary,
+                    "keywords": d.keywords or [],
+                    "created_at": d.created_at.isoformat(),
+                }
+                for d in docs
+            ],
+            "history": [
+                {
+                    "id": h.id,
+                    "query": h.query,
+                    "response": h.response,
+                    "intent": h.intent,
+                    "confidence": h.confidence,
+                    "sources": h.sources,
+                    "workflow_steps": h.workflow_steps,
+                    "created_at": h.created_at.isoformat(),
+                }
+                for h in history
+            ],
+        }
+
+        # </script> inside the payload would close the tag early; escaping the
+        # slash keeps it inert while staying valid JSON to the parser.
+        payload = json.dumps(bootstrap).replace("</", "<\\/")
+        html = html.replace(
+            "</head>",
+            f"<script>window.__DOCENT_BOOTSTRAP__={payload}</script></head>",
+            1,
+        )
+
+        headers = {"Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
+        # The bundle is inlined, so this document is ~350KB. It carries
+        # session data and so cannot be cached or pre-compressed; compress it
+        # here rather than app-wide, which would buffer the SSE stream.
+        if "gzip" in request.headers.get("accept-encoding", "").lower():
+            body = gzip.compress(html.encode("utf-8"), 6)
+            headers["Content-Encoding"] = "gzip"
+            return Response(body, media_type="text/html; charset=utf-8", headers=headers)
+
+        return HTMLResponse(html, headers=headers)
+
     # Gzip wraps only the static mount, never /api. Compressing the workflow
     # endpoint would buffer the SSE stream and stall the typing effect.
     static_app = GZipMiddleware(
